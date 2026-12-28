@@ -146,8 +146,8 @@ fn try_write_markdown_url(
                                     )?;
                                     return Ok(FancyMarkdownMatched::Yes);
                                 }
-                                Some(("commit", commitish)) => {
-                                    if path_segments.clone().next().is_none() {
+                                Some(("commit" | "tree", commitish)) if !commitish.is_empty() => {
+                                    if path_segments.clone().all(|part| part.is_empty()) {
                                         write!(f, "[`{org}/{repo}`:`{commitish}`]({url})")?;
                                         return Ok(FancyMarkdownMatched::Yes);
                                     }
@@ -594,4 +594,19 @@ fn extract_rust_symbol_path<'a>(
             .chain(fragment)
             .join_with("::"),
     )
+}
+
+#[test]
+fn github_tree_links() {
+    for (path, label) in [
+        ("tree/main", "[`gfx-rs/wgpu`:`main`]"),
+        ("tree/main/", "[`gfx-rs/wgpu`:`main`]"),
+        ("tree/main/wgpu/src", "[`gfx-rs/wgpu`:`main`:`wgpu/src`]"),
+        ("commit/090f2f7", "[`gfx-rs/wgpu`:`090f2f7`]"),
+    ] {
+        let url = Url::parse(&format!("https://github.com/gfx-rs/wgpu/{path}")).unwrap();
+        let mut markdown = String::new();
+        try_write_markdown_url(&url, &mut markdown).unwrap();
+        assert_eq!(markdown, format!("{label}({url})"));
+    }
 }
